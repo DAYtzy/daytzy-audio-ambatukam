@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>DAYtzy Audio Mixer</title>
+<style>
+body{background:#0f172a;color:white;font-family:sans-serif;text-align:center;padding:20px}
+input,button{padding:10px;margin:10px;border-radius:8px;border:none}
+button{background:#22c55e;font-weight:bold}
+a{color:#22c55e;font-size:18px;display:block;margin-top:10px}
+</style>
+</head>
+<body>
+
+<h1>🎧 DAYtzy Audio Mixer</h1>
+
+<p>Upload lagu:</p>
+<input type="file" id="music">
+
+<p>Upload suara kamu:</p>
+<input type="file" id="voice">
+
+<p>Masuk di detik ke:</p>
+<input type="number" id="time" value="0">
+
+<br>
+<button onclick="merge()">Gabungkan & Buat Download</button>
+
+<a id="download" style="display:none;">⬇ Download Audio</a>
+
+<script>
+async function merge(){
+const music=document.getElementById("music").files[0]
+const voice=document.getElementById("voice").files[0]
+const t=parseFloat(document.getElementById("time").value)
+
+if(!music||!voice){alert("Upload dua audio dulu");return}
+
+const ctx=new AudioContext()
+const mBuf=await ctx.decodeAudioData(await music.arrayBuffer())
+const vBuf=await ctx.decodeAudioData(await voice.arrayBuffer())
+
+const start=Math.floor(t*ctx.sampleRate)
+const length=Math.max(mBuf.length,start+vBuf.length)
+const out=ctx.createBuffer(1,length,ctx.sampleRate)
+
+out.getChannelData(0).set(mBuf.getChannelData(0))
+out.getChannelData(0).set(vBuf.getChannelData(0),start)
+
+const wav=toWav(out)
+const blob=new Blob([wav],{type:"audio/wav"})
+const url=URL.createObjectURL(blob)
+
+const link=document.getElementById("download")
+link.href=url
+link.download="DAYtzy-mix.wav"
+link.style.display="block"
+}
+
+function toWav(buffer){
+const length=buffer.length*2+44
+const arr=new ArrayBuffer(length)
+const view=new DataView(arr)
+let pos=0
+
+const write=s=>{for(let i=0;i<s.length;i++)view.setUint8(pos++,s.charCodeAt(i))}
+
+write("RIFF")
+view.setUint32(pos,length-8,true);pos+=4
+write("WAVEfmt ")
+view.setUint32(pos,16,true);pos+=4
+view.setUint16(pos,1,true);pos+=2
+view.setUint16(pos,1,true);pos+=2
+view.setUint32(pos,44100,true);pos+=4
+view.setUint32(pos,88200,true);pos+=4
+view.setUint16(pos,2,true);pos+=2
+view.setUint16(pos,16,true);pos+=2
+write("data")
+view.setUint32(pos,buffer.length*2,true);pos+=4
+
+const data=buffer.getChannelData(0)
+for(let i=0;i<data.length;i++){
+view.setInt16(pos,data[i]*32767,true)
+pos+=2
+}
+return arr
+}
+</script>
+
+</body>
+</html>
